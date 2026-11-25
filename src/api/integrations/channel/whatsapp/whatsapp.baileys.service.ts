@@ -82,7 +82,14 @@ import { createId as cuid } from '@paralleldrive/cuid2';
 import { Instance, Message } from '@prisma/client';
 import { createJid } from '@utils/createJid';
 import { fetchLatestWaWebVersion } from '@utils/fetchLatestWaWebVersion';
-import { historySyncBrowser, historyTimestampMs, unpersistedHistoryMessages } from '@utils/historySync';
+import {
+  HistoryCursorKey,
+  historyCursorKey,
+  historySyncBrowser,
+  historyTimestampMs,
+  unpersistedHistoryMessages,
+} from '@utils/historySync';
+import { normalizeBaileysMessageContent, normalizeLidMessageKey } from '@utils/lidMessageKey';
 import { makeProxyAgent, makeProxyAgentUndici } from '@utils/makeProxyAgent';
 import { getOnWhatsappCache, saveOnWhatsappCache } from '@utils/onWhatsappCache';
 import { status } from '@utils/renderStatus';
@@ -930,6 +937,18 @@ export class BaileysStartupService extends ChannelStartupService {
     },
   };
 
+  private async normalizeMessageKey<T extends ExtendedIMessageKey>(key: T): Promise<T & HistoryCursorKey> {
+    const normalized: T & HistoryCursorKey = await normalizeLidMessageKey(key, {
+      resolve: (lid) => this.client.signalRepository.lidMapping.getPNForLID(lid),
+      store: (pairs) => this.client.signalRepository.lidMapping.storeLIDPNMappings(pairs),
+    });
+    // Baileys needs the original chat address when requesting older messages.
+    if (key.id && key.remoteJid && key.remoteJid !== normalized.remoteJid && !normalized.historyRemoteJid) {
+      normalized.historyRemoteJid = key.remoteJid;
+    }
+    return normalized;
+  }
+
   private readonly messageHandle = {
     'messaging-history.set': async ({
       messages,
@@ -1026,6 +1045,9 @@ export class BaileysStartupService extends ChannelStartupService {
           if (!m.message || !m.key || !m.messageTimestamp) {
             continue;
           }
+
+          m.key = await this.normalizeMessageKey(m.key);
+          m.message = normalizeBaileysMessageContent(m.message);
 
           if (Long.isLong(m?.messageTimestamp)) {
             m.messageTimestamp = m.messageTimestamp?.toNumber();
@@ -5146,7 +5168,7 @@ export class BaileysStartupService extends ChannelStartupService {
     };
   }
 
-  public async fetchMessageHistory(data: { count?: number; key: proto.IMessageKey; messageTimestamp: number }) {
+  public async fetchMessageHistory(data: { count?: number; key: HistoryCursorKey; messageTimestamp: number }) {
     if (!this.client) {
       throw new BadRequestException('WhatsApp connection is not available');
     }
@@ -5155,13 +5177,36 @@ export class BaileysStartupService extends ChannelStartupService {
     if (!Number.isFinite(suppliedTimestamp) || suppliedTimestamp <= 0) {
       throw new BadRequestException('messageTimestamp is required to fetch message history');
     }
-    const requestId = await this.client.fetchMessageHistory(count, data.key, historyTimestampMs(suppliedTimestamp));
+    const timestampMs = historyTimestampMs(suppliedTimestamp);
+    const cached =
+      !data.key.historyRemoteJid && data.key.id && data.key.remoteJid
+        ? await this.prismaRepository.message
+            .findFirst({
+              where: {
+                instanceId: this.instanceId,
+                messageTimestamp: Math.floor(timestampMs / 1000),
+                AND: [
+                  { key: { path: ['id'], equals: data.key.id } },
+                  {
+                    OR: [
+                      { key: { path: ['remoteJid'], equals: data.key.remoteJid } },
+                      { key: { path: ['remoteJidAlt'], equals: data.key.remoteJid } },
+                    ],
+                  },
+                ],
+              },
+              select: { key: true },
+            })
+            .catch(() => null)
+        : null;
+    const key = historyCursorKey(data.key, cached?.key as HistoryCursorKey | undefined);
+    const requestId = await this.client.fetchMessageHistory(count, key, timestampMs);
 
     return {
       status: 'requested',
       requestId,
       count,
-      remoteJid: data.key.remoteJid,
+      remoteJid: key.remoteJid,
     };
   }
 }
