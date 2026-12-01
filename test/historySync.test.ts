@@ -9,8 +9,8 @@ test('full-history QR login advertises a desktop companion to WhatsApp', () => {
   const configured: WABrowserDescription = ['Evolution API', 'Chrome', '1'];
   const browser = historySyncBrowser(true, configured);
   const login = generateLoginNode('123:1@s.whatsapp.net', { browser, syncFullHistory: true, version: [2, 3000, 1] } as never);
-  assert.deepEqual(browser, Browsers.macOS('Desktop'));
-  assert.equal(login.webInfo.webSubPlatform, proto.ClientPayload.WebInfo.WebSubPlatform.DARWIN);
+  assert.deepEqual(browser, Browsers.windows('Desktop'));
+  assert.equal(login.webInfo.webSubPlatform, proto.ClientPayload.WebInfo.WebSubPlatform.WIN_HYBRID);
   assert.deepEqual(historySyncBrowser(false, configured), configured);
 });
 
