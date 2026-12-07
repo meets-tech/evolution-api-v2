@@ -1,5 +1,6 @@
 environment: hlg
 image:
+  repository: sa-saopaulo-1.ocir.io/gr6emtyps1q4/evolution-api-v2
   tag: hlg
 secretName: evolution-api-hlg-secrets
 env:

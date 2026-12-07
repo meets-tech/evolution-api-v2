@@ -133,3 +133,11 @@ export class BlockUserDto {
   number: string;
   status: 'block' | 'unblock';
 }
+
+export class ResolveLidDto {
+  lid: string;
+}
+
+export class ResolveLidsDto {
+  lids: string[];
+}

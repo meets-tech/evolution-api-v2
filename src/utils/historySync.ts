@@ -3,7 +3,9 @@ import { createHash } from 'node:crypto';
 import { Browsers, isLidUser, isPnUser, proto, WABrowserDescription } from 'baileys';
 
 export function historySyncBrowser(syncFullHistory: boolean, configured: WABrowserDescription): WABrowserDescription {
-  return syncFullHistory ? Browsers.macOS('Desktop') : configured;
+  // WhatsApp closes the socket with 428, before any QR, when DARWIN or WIN32 is advertised (Baileys #2880, #2677).
+  // The patch in patches/ makes 'Windows' advertise WIN_HYBRID, which still gets the full history.
+  return syncFullHistory ? Browsers.windows('Desktop') : configured;
 }
 
 // WhatsApp messages carry Unix seconds. Baileys forwards this argument unchanged to oldestMsgTimestampMs.
