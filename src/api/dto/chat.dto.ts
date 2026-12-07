@@ -24,7 +24,7 @@ export class getBase64FromMediaMessageDto {
 
 export class FetchMessageHistoryDto {
   count?: number;
-  key: proto.IMessageKey;
+  key: proto.IMessageKey & { historyRemoteJid?: string };
   messageTimestamp: number;
 }
 
@@ -132,4 +132,12 @@ export class UpdateMessageDto extends Metadata {
 export class BlockUserDto {
   number: string;
   status: 'block' | 'unblock';
+}
+
+export class ResolveLidDto {
+  lid: string;
+}
+
+export class ResolveLidsDto {
+  lids: string[];
 }

@@ -254,6 +254,7 @@ export const fetchMessageHistorySchema: JSONSchema7 = {
       properties: {
         id: { type: 'string', minLength: 1 },
         remoteJid: { type: 'string', minLength: 1 },
+        historyRemoteJid: { type: 'string', minLength: 1 },
         fromMe: { type: 'boolean' },
         participant: { type: 'string' },
       },
@@ -335,4 +336,34 @@ export const profileSchema: JSONSchema7 = {
     status: { type: 'string' },
     isBusiness: { type: 'boolean' },
   },
+};
+
+export const resolveLidSchema: JSONSchema7 = {
+  $id: v4(),
+  type: 'object',
+  properties: {
+    lid: {
+      type: 'string',
+      pattern: '^[0-9]+@lid$',
+    },
+  },
+  required: ['lid'],
+};
+
+export const resolveLidsSchema: JSONSchema7 = {
+  $id: v4(),
+  type: 'object',
+  properties: {
+    lids: {
+      type: 'array',
+      minItems: 1,
+      maxItems: 250,
+      uniqueItems: true,
+      items: {
+        type: 'string',
+        pattern: '^[0-9]+@lid$',
+      },
+    },
+  },
+  required: ['lids'],
 };

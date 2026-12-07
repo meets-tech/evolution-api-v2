@@ -30,6 +30,13 @@ example `postgresql://<user>:<password>@<host>:5432/evolution_dev`.
 
 ## Deploy
 
+For Homolog, publish the `hlg` image with the **Build Docker image** workflow.
+Use `chart/values-hlg.yaml` to pull that image from OCIR. If the namespace
+service account does not already authenticate to OCIR, set `image.pullSecret`
+to the existing registry Secret for the release.
+If the Helm upgrade leaves the pod template unchanged, restart the Deployment
+to pull the new image. Verify the running digest against the workflow output.
+
 ```bash
 helm upgrade --install evolution-api-dev chart/ \
   --namespace dev \
